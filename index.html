@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escape the Data Collapse</title>
+  <style>
+    body { margin: 0; background: #111; overflow: hidden; }
+    canvas { display: block; margin: auto; background: #222; }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let player = { x: 180, y: 550, w: 40, h: 40, speed: 5, shield: false };
+let blocks = [];
+let powerUps = [];
+let gameOver = false;
+let score = 0;
+let lives = 3;
+let slowMotion = false;
+
+function spawnBlock() {
+  const size = 40;
+  const x = Math.random() * (canvas.width - size);
+  const speed = 3 + Math.random()*2 + score/20;
+  blocks.push({ x, y: -size, w: size, h: size, speed });
+}
+
+function spawnPowerUp() {
+  const size = 30;
+  const x = Math.random() * (canvas.width - size);
+  const type = Math.random() < 0.5 ? 'shield' : 'slow';
+  powerUps.push({ x, y: -size, w: size, h: size, speed: 2, type });
+}
+
+function drawPlayer() {
+  ctx.fillStyle = player.shield ? '#0ff' : '#0f0';
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+}
+
+function drawBlocks() {
+  ctx.fillStyle = '#f00';
+  for (let b of blocks) ctx.fillRect(b.x, b.y, b.w, b.h);
+}
+
+function drawPowerUps() {
+  for (let p of powerUps) {
+    ctx.fillStyle = p.type === 'shield' ? '#ff0' : '#00f';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  }
+}
+
+function updateBlocks() {
+  for (let b of [...blocks]) {
+    b.y += slowMotion ? b.speed/2 : b.speed;
+    if (b.y > canvas.height) { blocks.splice(blocks.indexOf(b),1); score++; }
+
+    if (b.x < player.x + player.w && b.x + b.w > player.x && b.y < player.y + player.h && b.y + b.h > player.y) {
+      if (player.shield) { player.shield = false; blocks.splice(blocks.indexOf(b),1); }
+      else { blocks.splice(blocks.indexOf(b),1); lives--; if (lives <= 0) gameOver = true; }
+    }
+  }
+}
+
+function updatePowerUps() {
+  for (let p of [...powerUps]) {
+    p.y += slowMotion ? p.speed/2 : p.speed;
+    if (p.y > canvas.height) { powerUps.splice(powerUps.indexOf(p),1); }
+    if (p.x < player.x + player.w && p.x + p.w > player.x && p.y < player.y + player.h && p.y + p.h > player.y) {
+      if (p.type === 'shield') player.shield = true;
+      else if (p.type === 'slow') {
+        slowMotion = true;
+        setTimeout(() => slowMotion = false, 3000);
+      }
+      powerUps.splice(powerUps.indexOf(p),1);
+    }
+  }
+}
+
+function drawUI() {
+  ctx.fillStyle = '#fff';
+  ctx.font = '20px Arial';
+  ctx.fillText("Score: " + score, 10, 30);
+  ctx.fillText("Lives: " + lives, 10, 60);
+  if (player.shield) ctx.fillText("Shield Active", 10, 90);
+  if (slowMotion) ctx.fillText("Slow Motion!", 10, 120);
+}
+
+function gameLoop() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if (!gameOver) {
+    drawPlayer();
+    drawBlocks();
+    drawPowerUps();
+    drawUI();
+    updateBlocks();
+    updatePowerUps();
+
+    if (Math.random() < 0.02) spawnBlock();
+    if (Math.random() < 0.005) spawnPowerUp();
+
+    requestAnimationFrame(gameLoop);
+  } else {
+    ctx.fillStyle = '#fff';
+    ctx.font = '40px Arial';
+    ctx.fillText("Game Over", 100, 300);
+    ctx.font = '20px Arial';
+    ctx.fillText("Final Score: " + score, 140, 340);
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' && player.x > 0) player.x -= player.speed;
+  if (e.key === 'ArrowRight' && player.x + player.w < canvas.width) player.x += player.speed;
+});
+
+gameLoop();
+</script>
+</body>
+</html>
